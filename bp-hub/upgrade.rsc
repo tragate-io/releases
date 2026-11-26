@@ -1,0 +1,42 @@
+# Upgrades an installed TraGate to the image in Files (bp-hub.tar) or downloaded from https://raw.githubusercontent.com/tragate-io/releases/main/bp-hub.
+# Only the container is replaced: veth, NAT, envs (panel password), mounts and /tragate/cfg (tunnels, license,
+# trial) stay as they are. Running tunnels drop for the time the container is down (about a minute).
+#   /tool fetch url="https://raw.githubusercontent.com/tragate-io/releases/main/bp-hub/upgrade.rsc"; /import upgrade.rsc
+:local base "https://raw.githubusercontent.com/tragate-io/releases/main/bp-hub"
+:local img "bp-hub.tar"
+:local c [/container find where name="tragate"]
+:if ([:len $c] = 0) do={:error "tragate is not installed. Use install.rsc."}
+:if ([:len [/file find where name=$img]] = 0) do={
+  :put ("tragate: downloading the image from " . $base)
+  :do {/tool fetch url=($base . "/" . $img) dst-path=$img} on-error={:error "Download failed. Upload bp-hub.tar to Files and run this again."}}
+:if ([/file get [find where name=$img] size] < 1000000) do={:error "The image file is too small; the download did not complete."}
+
+# keep what the installer chose
+:local ifc [/container get $c interface]
+:local rd [/container get $c root-dir]
+:local dns ""; :do {:set dns [:tostr [/container get $c dns]]} on-error={}
+:local dnsarg ""; :if ([:len $dns] > 0) do={:set dnsarg (" dns=" . $dns)}
+
+:put "tragate: stopping and removing the old container"
+:do {/container stop $c} on-error={}
+:for i from=1 to=24 do={:if ([:len [/container find where name="tragate" and !stopped]] > 0) do={:delay 5s}}
+/container remove [find where name="tragate"]
+:for i from=1 to=24 do={:if ([:len [/container find where name="tragate"]] > 0) do={:delay 5s}}
+:if ([:len [/container find where name="tragate"]] > 0) do={:error "The old container is still being removed; run this again in a minute."}
+
+# mounts: "mountlists=" on 7.21+, "mounts=" before (run-time :parse, as in install.rsc)
+:local add ("file=" . $img . " name=tragate interface=" . $ifc . " root-dir=" . $rd . " envlists=tragate start-on-boot=yes logging=yes comment=tragate entrypoint=\"/bin/sh /entry.sh\"" . $dnsarg)
+:do {[[:parse ("/container add mountlists=tragate " . $add)]]} on-error={[[:parse ("/container add mounts=tragate " . $add)]]}
+
+:put "tragate: unpacking the new image and starting (up to 5 minutes)"
+:local started false
+:for i from=1 to=60 do={
+  :if (!$started) do={
+    :delay 5s
+    :do {/container start [find where name="tragate"]; :set started true} on-error={}}}
+:do {/file remove [find where name=$img]} on-error={}
+# since 2.1.8 the panel is HTTPS on the container's 8443 (8080 stays for tunnel probes inside)
+:do {/ip firewall nat set [find where comment="tragate-web" and to-ports="8080"] to-ports=8443} on-error={}
+:if ($started) do={:put ("TraGate upgraded and running: " . [/container get [find where name="tragate"] tag])} else={:put "Upgraded, but it did not start yet. Check /container print, then: /container start tragate"}
+:put "  The panel is HTTPS now: https://<router IP>:<panel port>/<secret path>. The browser warns the first time (Advanced -> Proceed)."
+:put "  The PANEL_URL env shows the new address about 10 seconds after the start."

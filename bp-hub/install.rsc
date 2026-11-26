@@ -1,0 +1,123 @@
+# TraGate installer for RouterOS 7.20+ on x86_64. The same on the Iran and the abroad router;
+# which side a router is gets chosen later in the panel. In the router terminal:
+#   /tool fetch url="https://raw.githubusercontent.com/tragate-io/releases/main/bp-hub/install.rsc"; /import install.rsc
+# It downloads the image, finds a free /30 and a free panel port, makes a random panel password,
+# starts the container and prints the panel address and password at the end.
+# Everything it makes carries comment tragate* (uninstall.rsc removes exactly that).
+
+:local base "https://raw.githubusercontent.com/tragate-io/releases/main/bp-hub"
+:local img "bp-hub.tar"
+
+:put "tragate: checking the router"
+:if ([/system resource get architecture-name] != "x86_64") do={:error "tragate needs an x86_64 router (CHR or x86)."}
+:if ([:len [/system package find where name="container"]] = 0) do={:error "Install the container package first (System > Packages), then run this again."}
+:if ([/system device-mode get container] != true) do={
+  :put "Container mode is off. Run:  /system/device-mode/update container=yes"
+  :put "then press the router's button or power-cycle it, and run this installer again."
+  :error "container mode off"}
+:if ([:len [/container find where name="tragate"]] > 0) do={:error "tragate is already installed. To reinstall, run uninstall.rsc first."}
+
+# a free /30 for router <-> container: 172.30.90.0/30, else the next free 172.30.x.0/30
+:local net ""
+:for i from=90 to=130 do={
+  :if ($net = "") do={
+    :local c ("172.30." . $i)
+    :if ([:len [/ip address find where address~("^172\\.30\\." . $i . "\\.")]] = 0) do={:set net $c}}}
+:if ($net = "") do={:error "No free 172.30.90-130.0/30 range on this router."}
+
+# a free port for the panel on the router: 9090, else the next one not used by a dst-nat or a service
+:local port 0
+:for p from=9090 to=9190 do={
+  :if ($port = 0) do={
+    :if ([:len [/ip firewall nat find where chain=dstnat dst-port=[:tostr $p]]] = 0 && [:len [/ip service find where port=$p]] = 0) do={:set port $p}}}
+:if ($port = 0) do={:error "No free panel port in 9090-9190."}
+
+:local pass [:rndstr length=12 from="abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]
+:local key [:rndstr length=24 from="abcdefghjkmnpqrstuvwxyz23456789"]
+
+# an image already uploaded to the router (Files: bp-hub.tar) is used as is: no download, works without GitHub access
+:if ([:len [/file find where name=$img]] = 0) do={
+  :put ("tragate: downloading the image (about 90 MB) from " . $base)
+  :do {/tool fetch url=($base . "/" . $img) dst-path=$img} on-error={:error ("Download failed. Check that this router can open " . $base . " (DNS, internet, filtering), or upload bp-hub.tar to Files and run this again.")}
+} else={:put "tragate: using the bp-hub.tar already on the router"}
+:if ([/file get [find where name=$img] size] < 1000000) do={:error "The downloaded image is too small; the download did not complete."}
+
+:put ("tragate: network " . $net . ".0/30, panel port " . $port)
+/interface bridge add name=br-tragate comment=tragate
+/interface veth add name=veth-tragate address=($net . ".2/30") gateway=($net . ".1") comment=tragate
+/interface bridge port add bridge=br-tragate interface=veth-tragate comment=tragate
+/ip address add address=($net . ".1/30") interface=br-tragate comment=tragate
+/ip firewall nat add chain=srcnat src-address=($net . ".2") action=masquerade comment=tragate
+/ip firewall nat add chain=dstnat dst-address-type=local protocol=tcp dst-port=[:tostr $port] action=dst-nat to-addresses=($net . ".2") to-ports=8443 comment=tragate-web
+# the panel runs router commands itself through this user: only from the container's address
+/user group add name=tragate-api policy=read,write,api,rest-api,test comment=tragate
+/user add name=tragate-api group=tragate-api password=$key address=($net . ".2/32") comment=tragate
+# the router's REST API (www service) must answer the container. An empty list means "from anywhere": leave it so,
+# narrowing it would lock out every other REST client. The list is "available-from" on 7.21+ and "address" before.
+:local www [/ip service find where name="www" and !dynamic]
+:local wport [/ip service get $www port]
+# the property name is only known at run time (:parse), so the script still loads on the older version
+:local prop "available-from"; :local was ""
+:do {:set was [[:parse ":return [/ip service get [find where name=\"www\" and !dynamic] available-from]"]]} on-error={
+  :set prop "address"; :set was [/ip service get $www address]}
+:if ([:len $was] > 0 && [:typeof [:find $was ($net . ".2/32")]] = "nil") do={
+  # an array (several entries) or a single value: join with commas either way
+  :local from ""
+  :foreach a in=$was do={:set from ($from . $a . ",")}
+  :set from ($from . $net . ".2/32")
+  [[:parse ("/ip service set [find where name=\"www\" and !dynamic] " . $prop . "=\"" . $from . "\"")]]}
+/ip service set $www disabled=no
+:if ([:len [/ip firewall filter find]] > 0) do={
+  /ip firewall filter add chain=input src-address=($net . ".2") protocol=tcp dst-port=$wport action=accept comment=tragate-api place-before=([/ip firewall filter find]->0)
+} else={
+  /ip firewall filter add chain=input src-address=($net . ".2") protocol=tcp dst-port=$wport action=accept comment=tragate-api}
+:if ($wport != 80) do={/container envs add list=tragate key=ROS_PORT value=[:tostr $wport]}
+/container envs add list=tragate key=PANEL_PASS value=$pass
+/container envs add list=tragate key=ROS_PASS value=$key
+# mounts: "list=" + container "mountlists=" on 7.21+, "name=" + "mounts=" before; run-time :parse so either version loads this file
+:local cm "mountlists"
+:do {[[:parse "/container mounts add list=tragate src=/tragate/cfg dst=/etc/backpack comment=tragate"]]} on-error={
+  :set cm "mounts"; [[:parse "/container mounts add name=tragate src=/tragate/cfg dst=/etc/backpack comment=tragate"]]}
+# DNS for the container: RouterOS refuses to start it when the router itself has no DNS servers (e.g. DoH only);
+# then use the router (if it answers remote requests) or a public resolver
+:local dns ""
+:if ([:len [/ip dns get servers]] = 0 && [:len [/ip dns get dynamic-servers]] = 0) do={
+  :if ([/ip dns get allow-remote-requests]) do={:set dns ($net . ".1")} else={:set dns "1.1.1.1"}}
+:local dnsarg ""; :if ([:len $dns] > 0) do={:set dnsarg (" dns=" . $dns)}
+# entrypoint given explicitly: some RouterOS versions (7.20) do not take it from the image
+[[:parse ("/container add file=" . $img . " name=tragate interface=veth-tragate root-dir=/tragate/root " . $cm . "=tragate envlists=tragate start-on-boot=yes logging=yes comment=tragate entrypoint=\"/bin/sh /entry.sh\"" . $dnsarg)]]
+
+:put "tragate: unpacking the image and starting (up to 5 minutes)"
+:local started false
+:for i from=1 to=60 do={
+  :if (!$started) do={
+    :delay 5s
+    :do {/container start [find where name="tragate"]; :set started true} on-error={}}}
+:do {/file remove [find where name=$img]} on-error={}
+
+# the router's public address: the one on the interface of the default route
+:local pub "<router public IP>"
+:do {
+  :local gw [:tostr [/ip route get ([/ip route find where dst-address=0.0.0.0/0 active routing-table=main]->0) immediate-gw]]
+  :local ifc [:pick $gw ([:find $gw "%"] + 1) [:len $gw]]
+  :local a [/ip address get [find where interface=$ifc] address]
+  :set pub [:pick $a 0 [:find $a "/"]]
+} on-error={}
+
+:put ""
+:if ($started) do={:put "TraGate is installed and running."} else={:put "TraGate is installed, but it did not start yet. Check /container print, then: /container start tragate"}
+# the secret path the page answers under (hub.sh wrote it on first start; wait for it)
+:local tp ""
+:for i from=1 to=12 do={
+  :if ($tp = "") do={
+    :delay 5s
+    :do {:set tp [/file get ("tragate/cfg/web.path") contents]} on-error={}
+    :set tp [:pick [:tostr $tp] 0 [:find ([:tostr $tp] . "\n") "\n"]]}}
+:put ("  Panel:    https://" . $pub . ":" . $port . "/" . $tp)
+:put ("  Secret:   the path after the port is the panel's secret — keep it; a new one: remove /tragate/cfg/web.path and restart the container")
+:if ([:len [/container envs find where list="tragate" and key="PANEL_URL"]] = 0) do={/container envs add list="tragate" key="PANEL_URL" value=("https://" . $pub . ":" . $port . "/" . $tp)} else={/container envs set [find where list="tragate" and key="PANEL_URL"] value=("https://" . $pub . ":" . $port . "/" . $tp)}
+:put  "  User:     admin"
+:put ("  Password: " . $pass)
+:put  "Keep the password. It is also in /container envs (key PANEL_PASS); change it there and restart the container."
+:put  "The panel is HTTPS with its own certificate: the browser warns the first time (Advanced -> Proceed)."
+:put  "Next: open the panel. On the Iran router make the tunnel first; on the abroad router paste its connection code."
