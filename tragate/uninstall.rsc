@@ -1,6 +1,6 @@
 # Removes TraGate and everything install.rsc made (comment tragate*). Tunnels made from the panel carry
 # comment tragate-<tunnel>; delete them in the panel first if their router rules should go too.
-#   /tool fetch url="https://raw.githubusercontent.com/tragate-io/releases/main/bp-hub/uninstall.rsc"; /import uninstall.rsc
+#   /tool fetch url="https://raw.githubusercontent.com/tragate-io/releases/main/tragate/uninstall.rsc"; /import uninstall.rsc
 :put "tragate: removing"
 :do {/container stop [find where name="tragate"]} on-error={}
 # stopping and removing can take a while (big root dir); wait for each, or the veth below is still in use

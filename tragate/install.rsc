@@ -1,12 +1,12 @@
 # TraGate installer for RouterOS 7.20+ on x86_64. The same on the Iran and the abroad router;
 # which side a router is gets chosen later in the panel. In the router terminal:
-#   /tool fetch url="https://raw.githubusercontent.com/tragate-io/releases/main/bp-hub/install.rsc"; /import install.rsc
+#   /tool fetch url="https://raw.githubusercontent.com/tragate-io/releases/main/tragate/install.rsc"; /import install.rsc
 # It downloads the image, finds a free /30 and a free panel port, makes a random panel password,
 # starts the container and prints the panel address and password at the end.
 # Everything it makes carries comment tragate* (uninstall.rsc removes exactly that).
 
-:local base "https://raw.githubusercontent.com/tragate-io/releases/main/bp-hub"
-:local img "bp-hub.tar"
+:local base "https://raw.githubusercontent.com/tragate-io/releases/main/tragate"
+:local img "tragate.tar"
 
 :put "tragate: checking the router"
 :if ([/system resource get architecture-name] != "x86_64") do={:error "tragate needs an x86_64 router (CHR or x86)."}
@@ -35,11 +35,13 @@
 :local pass [:rndstr length=12 from="abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]
 :local key [:rndstr length=24 from="abcdefghjkmnpqrstuvwxyz23456789"]
 
-# an image already uploaded to the router (Files: bp-hub.tar) is used as is: no download, works without GitHub access
+# the image file is tragate.tar; one uploaded under the old name bp-hub.tar is taken as well
+:if ([:len [/file find where name=$img]] = 0 && [:len [/file find where name="bp-hub.tar"]] > 0) do={:set img "bp-hub.tar"}
+# an image already uploaded to the router (Files: tragate.tar) is used as is: no download, works without GitHub access
 :if ([:len [/file find where name=$img]] = 0) do={
   :put ("tragate: downloading the image (about 90 MB) from " . $base)
-  :do {/tool fetch url=($base . "/" . $img) dst-path=$img} on-error={:error ("Download failed. Check that this router can open " . $base . " (DNS, internet, filtering), or upload bp-hub.tar to Files and run this again.")}
-} else={:put "tragate: using the bp-hub.tar already on the router"}
+  :do {/tool fetch url=($base . "/" . $img) dst-path=$img} on-error={:error ("Download failed. Check that this router can open " . $base . " (DNS, internet, filtering), or upload tragate.tar to Files and run this again.")}
+} else={:put ("tragate: using the " . $img . " already on the router")}
 :if ([/file get [find where name=$img] size] < 1000000) do={:error "The downloaded image is too small; the download did not complete."}
 
 :put ("tragate: network " . $net . ".0/30, panel port " . $port)

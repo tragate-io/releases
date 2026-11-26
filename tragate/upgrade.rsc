@@ -1,14 +1,15 @@
-# Upgrades an installed TraGate to the image in Files (bp-hub.tar) or downloaded from https://raw.githubusercontent.com/tragate-io/releases/main/bp-hub.
+# Upgrades an installed TraGate to the image in Files (tragate.tar, or the old name bp-hub.tar) or downloaded from https://raw.githubusercontent.com/tragate-io/releases/main/tragate.
 # Only the container is replaced: veth, NAT, envs (panel password), mounts and /tragate/cfg (tunnels, license,
 # trial) stay as they are. Running tunnels drop for the time the container is down (about a minute).
-#   /tool fetch url="https://raw.githubusercontent.com/tragate-io/releases/main/bp-hub/upgrade.rsc"; /import upgrade.rsc
-:local base "https://raw.githubusercontent.com/tragate-io/releases/main/bp-hub"
-:local img "bp-hub.tar"
+#   /tool fetch url="https://raw.githubusercontent.com/tragate-io/releases/main/tragate/upgrade.rsc"; /import upgrade.rsc
+:local base "https://raw.githubusercontent.com/tragate-io/releases/main/tragate"
+:local img "tragate.tar"
+:if ([:len [/file find where name=$img]] = 0 && [:len [/file find where name="bp-hub.tar"]] > 0) do={:set img "bp-hub.tar"}
 :local c [/container find where name="tragate"]
 :if ([:len $c] = 0) do={:error "tragate is not installed. Use install.rsc."}
 :if ([:len [/file find where name=$img]] = 0) do={
   :put ("tragate: downloading the image from " . $base)
-  :do {/tool fetch url=($base . "/" . $img) dst-path=$img} on-error={:error "Download failed. Upload bp-hub.tar to Files and run this again."}}
+  :do {/tool fetch url=($base . "/" . $img) dst-path=$img} on-error={:error "Download failed. Upload tragate.tar to Files and run this again."}}
 :if ([/file get [find where name=$img] size] < 1000000) do={:error "The image file is too small; the download did not complete."}
 
 # keep what the installer chose
