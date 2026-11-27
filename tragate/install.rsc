@@ -17,6 +17,23 @@
   :error "container mode off"}
 :if ([:len [/container find where name="tragate"]] > 0) do={:error "tragate is already installed. To reinstall, run uninstall.rsc first."}
 
+# the names this installer uses must be free: a leftover interface of that name, or a rule, route or address of the
+# router's own that points at it (e.g. a mangle rule in-interface=br-tragate from an older setup), would catch the
+# container's traffic and the panel would never answer. Rules are matched by interface name, so they hit the new one too.
+:local clash ""
+:foreach n in={"br-tragate";"veth-tragate"} do={
+  :if ([:len [/interface find where name=$n]] > 0) do={:set clash ($clash . "\n  interface " . $n)}
+  :if ([:len [/interface bridge port find where interface=$n]] > 0) do={:set clash ($clash . "\n  /interface bridge port with interface=" . $n)}
+  :if ([:len [/ip address find where interface=$n]] > 0) do={:set clash ($clash . "\n  /ip address on " . $n)}
+  :if ([:len [/ip route find where gateway=$n]] > 0) do={:set clash ($clash . "\n  /ip route with gateway=" . $n)}
+  :if ([:len [/ip firewall mangle find where in-interface=$n or out-interface=$n]] > 0) do={:set clash ($clash . "\n  /ip firewall mangle rule with in/out-interface=" . $n)}
+  :if ([:len [/ip firewall filter find where in-interface=$n or out-interface=$n]] > 0) do={:set clash ($clash . "\n  /ip firewall filter rule with in/out-interface=" . $n)}
+  :if ([:len [/ip firewall nat find where in-interface=$n or out-interface=$n]] > 0) do={:set clash ($clash . "\n  /ip firewall nat rule with in/out-interface=" . $n)}}
+:if ($clash != "") do={
+  :put ("These already use the names br-tragate / veth-tragate on this router:" . $clash)
+  :put "Remove them, or point them at another interface, then run this again. If they are left from an older TraGate, run uninstall.rsc first."
+  :error "names in use"}
+
 # a free /30 for router <-> container: 172.30.90.0/30, else the next free 172.30.x.0/30
 :local net ""
 :for i from=90 to=130 do={
@@ -48,6 +65,22 @@
 /interface bridge add name=br-tragate comment=tragate
 /interface veth add name=veth-tragate address=($net . ".2/30") gateway=($net . ".1") comment=tragate
 /interface bridge port add bridge=br-tragate interface=veth-tragate comment=tragate
+# check again now that the names exist: on some RouterOS versions an older rule or address that named these
+# interfaces attaches itself to the new ones. Then undo what was just made and stop.
+:local clash2 ""
+:foreach n in={"br-tragate";"veth-tragate"} do={
+  :if ([:len [/ip address find where interface=$n and !(comment~"^tragate")]] > 0) do={:set clash2 ($clash2 . "\n  /ip address on " . $n)}
+  :if ([:len [/ip route find where gateway=$n and !(comment~"^tragate")]] > 0) do={:set clash2 ($clash2 . "\n  /ip route with gateway=" . $n)}
+  :if ([:len [/ip firewall mangle find where (in-interface=$n or out-interface=$n) and !(comment~"^tragate")]] > 0) do={:set clash2 ($clash2 . "\n  /ip firewall mangle rule with in/out-interface=" . $n)}
+  :if ([:len [/ip firewall filter find where (in-interface=$n or out-interface=$n) and !(comment~"^tragate")]] > 0) do={:set clash2 ($clash2 . "\n  /ip firewall filter rule with in/out-interface=" . $n)}
+  :if ([:len [/ip firewall nat find where (in-interface=$n or out-interface=$n) and !(comment~"^tragate")]] > 0) do={:set clash2 ($clash2 . "\n  /ip firewall nat rule with in/out-interface=" . $n)}}
+:if ($clash2 != "") do={
+  :do {/interface bridge port remove [find where comment="tragate"]} on-error={}
+  :do {/interface veth remove [find where comment="tragate"]} on-error={}
+  :do {/interface bridge remove [find where comment="tragate"]} on-error={}
+  :put ("Older settings on this router still point at br-tragate / veth-tragate:" . $clash2)
+  :put "They would catch the container's traffic (the panel would never answer). Remove them, or point them at another interface, then run this again. Nothing was installed."
+  :error "names in use"}
 /ip address add address=($net . ".1/30") interface=br-tragate comment=tragate
 /ip firewall nat add chain=srcnat src-address=($net . ".2") action=masquerade comment=tragate
 /ip firewall nat add chain=dstnat dst-address-type=local protocol=tcp dst-port=[:tostr $port] action=dst-nat to-addresses=($net . ".2") to-ports=8443 comment=tragate-web
@@ -108,9 +141,12 @@
 :local pub "<router public IP>"
 :do {
   :local gw [:tostr [/ip route get ([/ip route find where dst-address=0.0.0.0/0 active routing-table=main]->0) immediate-gw]]
-  :local ifc [:pick $gw ([:find $gw "%"] + 1) [:len $gw]]
-  :local a [/ip address get [find where interface=$ifc] address]
-  :set pub [:pick $a 0 [:find $a "/"]]
+  :local ifc $gw; :local k [:find $gw "%"]
+  :if ([:typeof $k] != "nil") do={:set ifc [:pick $gw ($k + 1) [:len $gw]]}
+  # the WAN interface can carry several addresses (e.g. a leftover 192.168.88.1/24 next to the public /32): take the first public one
+  :foreach i in=[/ip address find where interface=$ifc and !invalid] do={
+    :local a [/ip address get $i address]; :local ip [:pick $a 0 [:find $a "/"]]
+    :if ($pub = "<router public IP>" && !($ip ~ "^(10[.]|127[.]|192[.]168[.]|169[.]254[.]|172[.](1[6-9]|2[0-9]|3[01])[.]|100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.])")) do={:set pub $ip}}
 } on-error={}
 
 :put ""
