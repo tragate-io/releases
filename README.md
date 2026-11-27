@@ -43,6 +43,16 @@ It prints the panel address, user `admin` and a password at the end. The panel's
 
 **No access to GitHub from the router?** Download [`install.rsc`](https://raw.githubusercontent.com/tragate-io/releases/main/tragate/install.rsc) and [`tragate.tar`](https://raw.githubusercontent.com/tragate-io/releases/main/tragate/tragate.tar) on a computer, drag both into Winbox → Files (the top level, not a folder), then run `/import install.rsc`. The installer uses the uploaded image.
 
+### Abroad side on a Linux server
+
+The abroad side can also be any x86_64 Linux server with Docker (the Iran side must be a MikroTik). As root:
+
+```
+curl -fsSL https://raw.githubusercontent.com/tragate-io/releases/main/tragate/install.sh | sh
+```
+
+It prints the panel address (port 8443 by default), user `admin` and a password. In the panel: New tunnel → Abroad, and paste the connection code from the Iran router's panel. The server needs no open port for the tunnels, only the panel's. Another port: `| PORT=9443 sh`. Running it again upgrades; settings stay in `/etc/tragate`. Remove: `| sh -s uninstall`.
+
 ### Upgrade
 
 Settings, password, tunnels and license stay:
@@ -53,7 +63,7 @@ Settings, password, tunnels and license stay:
 
 ### Remove
 
-Removes everything commented `tragate`:
+Removes TraGate and everything it made on the router (container, tunnels, exits, the users' routing, VPN), and puts back what the panel changed on the router's own settings (DNS, the PPP profiles' DNS server, mangle rules an exit took over). Tunnel configs stay in `/tragate/cfg`:
 
 ```
 /tool fetch url="https://raw.githubusercontent.com/tragate-io/releases/main/tragate/uninstall.rsc"; /import uninstall.rsc
@@ -61,7 +71,7 @@ Removes everything commented `tragate`:
 
 ### License
 
-The abroad router is free. The Iran router gets a 3-day trial; after that, building or changing tunnels needs a license from the Telegram bot [@tragate_bot](https://t.me/tragate_bot) (copy the router code from the panel's License page). Running tunnels are never cut because of the license.
+The abroad side (router or Linux server) is free. The Iran router gets a 3-day trial; after that, building or changing tunnels needs a license from the Telegram bot [@tragate_bot](https://t.me/tragate_bot) (copy the router code from the panel's License page). Running tunnels are never cut because of the license.
 
 ---
 
@@ -102,6 +112,16 @@ TraGate دو روتر میکروتیک را، یکی در ایران و یکی �
 
 **روتر به GitHub دسترسی ندارد؟** فایل‌های [`install.rsc`](https://raw.githubusercontent.com/tragate-io/releases/main/tragate/install.rsc) و [`tragate.tar`](https://raw.githubusercontent.com/tragate-io/releases/main/tragate/tragate.tar) را روی کامپیوتر دانلود کنید، هر دو را در Winbox → Files بکشید (ریشه‌ی Files، نه داخل پوشه) و بعد `/import install.rsc` را بزنید. نصب‌کننده از همان فایل آپلودشده استفاده می‌کند.
 
+### سمت خارج روی سرور لینوکس
+
+اگر سمت خارج میکروتیک نیست، TraGate روی هر سرور لینوکس x86_64 که Docker دارد هم اجرا می‌شود. این حالت فقط برای سمت خارج است و سمت ایران باید میکروتیک باشد. با root اجرا کنید:
+
+```
+curl -fsSL https://raw.githubusercontent.com/tragate-io/releases/main/tragate/install.sh | sh
+```
+
+در آخر آدرس پنل (پیش‌فرض پورت 8443)، کاربر `admin` و رمز چاپ می‌شود. در پنل «تانل جدید ← خارج» را بزنید و کد اتصال پنل روتر ایران را بچسبانید. این سرور برای تانل پورت باز لازم ندارد و فقط پورت پنل را باز می‌کند. برای پورت دیگر `PORT=9443` را قبل از `sh` بگذارید (`| PORT=9443 sh`). اجرای دوباره‌ی همین دستور آپدیت می‌کند و تنظیمات در `/etc/tragate` می‌ماند. برای حذف: `| sh -s uninstall`.
+
 ### آپدیت
 
 تنظیمات، رمز، تانل‌ها و لایسنس می‌مانند:
@@ -112,7 +132,7 @@ TraGate دو روتر میکروتیک را، یکی در ایران و یکی �
 
 ### حذف
 
-هر چیزی که کامنت `tragate` دارد پاک می‌شود:
+TraGate و هر چیزی که روی روتر ساخته (کانتینر، تانل‌ها، خروجی‌ها، مسیر کاربران، VPN) پاک می‌شود، و چیزهایی که پنل در تنظیمات خود روتر عوض کرده (DNS، DNS پروفایل‌های PPP، قانون‌های mangle که خروجی برداشته) به حالت قبل برمی‌گردد. تنظیمات تانل‌ها در `/tragate/cfg` می‌ماند:
 
 ```
 /tool fetch url="https://raw.githubusercontent.com/tragate-io/releases/main/tragate/uninstall.rsc"; /import uninstall.rsc
@@ -120,7 +140,7 @@ TraGate دو روتر میکروتیک را، یکی در ایران و یکی �
 
 ### لایسنس
 
-روتر خارج رایگان است. روتر ایران ۳ روز آزمایشی دارد؛ بعد از آن، ساختن یا تغییر تانل لایسنس می‌خواهد که از ربات تلگرام [@tragate_bot](https://t.me/tragate_bot) گرفته می‌شود (کد روتر را از صفحه‌ی «لایسنس» پنل کپی کنید). تانل‌های در حال کار هیچ‌وقت به‌خاطر لایسنس قطع نمی‌شوند.
+سمت خارج (روتر یا سرور لینوکس) رایگان است. روتر ایران ۳ روز آزمایشی دارد؛ بعد از آن، ساختن یا تغییر تانل لایسنس می‌خواهد که از ربات تلگرام [@tragate_bot](https://t.me/tragate_bot) گرفته می‌شود (کد روتر را از صفحه‌ی «لایسنس» پنل کپی کنید). تانل‌های در حال کار هیچ‌وقت به‌خاطر لایسنس قطع نمی‌شوند.
 
 </div>
 

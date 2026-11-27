@@ -16,7 +16,12 @@
 :local ifc [/container get $c interface]
 :local rd [/container get $c root-dir]
 :local dns ""; :do {:set dns [:tostr [/container get $c dns]]} on-error={}
-:local dnsarg ""; :if ([:len $dns] > 0) do={:set dnsarg (" dns=" . $dns)}
+# installs before 2.1.14 may have none: give it one (see install.rsc), or the container does not start while the
+# router is on DoH only (the panel's exit routing)
+:if ($dns = "") do={:do {:set dns [:tostr ([/ip dns get servers]->0)]} on-error={}}
+:if ($dns = "") do={:do {:set dns [:tostr ([/ip dns get dynamic-servers]->0)]} on-error={}}
+:if ($dns = "") do={:set dns "1.1.1.1"}
+:local dnsarg (" dns=" . $dns)
 
 :put "tragate: stopping and removing the old container"
 :do {/container stop $c} on-error={}
@@ -34,7 +39,10 @@
 :for i from=1 to=60 do={
   :if (!$started) do={
     :delay 5s
-    :do {/container start [find where name="tragate"]; :set started true} on-error={}}}
+    # restart after a crash or an out-of-memory kill; set while still stopped (on a running container it restarts it),
+    # skipped on RouterOS without restart-policy
+    :do {:do {/container set [find where name="tragate"] restart-policy=on-failure} on-error={}
+      /container start [find where name="tragate"]; :set started true} on-error={}}}
 :do {/file remove [find where name=$img]} on-error={}
 # since 2.1.8 the panel is HTTPS on the container's 8443 (8080 stays for tunnel probes inside)
 :do {/ip firewall nat set [find where comment="tragate-web" and to-ports="8080"] to-ports=8443} on-error={}

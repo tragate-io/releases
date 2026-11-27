@@ -68,6 +68,8 @@
   :foreach a in=$was do={:set from ($from . $a . ",")}
   :set from ($from . $net . ".2/32")
   [[:parse ("/ip service set [find where name=\"www\" and !dynamic] " . $prop . "=\"" . $from . "\"")]]}
+# remember whether www was off, so uninstall.rsc turns it off again (written once the container made tragate/cfg)
+:local wwwoff [/ip service get $www disabled]
 /ip service set $www disabled=no
 :if ([:len [/ip firewall filter find]] > 0) do={
   /ip firewall filter add chain=input src-address=($net . ".2") protocol=tcp dst-port=$wport action=accept comment=tragate-api place-before=([/ip firewall filter find]->0)
@@ -80,12 +82,14 @@
 :local cm "mountlists"
 :do {[[:parse "/container mounts add list=tragate src=/tragate/cfg dst=/etc/backpack comment=tragate"]]} on-error={
   :set cm "mounts"; [[:parse "/container mounts add name=tragate src=/tragate/cfg dst=/etc/backpack comment=tragate"]]}
-# DNS for the container: RouterOS refuses to start it when the router itself has no DNS servers (e.g. DoH only);
-# then use the router (if it answers remote requests) or a public resolver
+# DNS for the container, always set: RouterOS refuses to start a container without its own dns= while the router has
+# no DNS servers, and the panel's exit routing turns the router to DoH only (servers="") - without this the container
+# would not come up again after a reboot or a restart, and the users would stay on the kill-switch blackhole
 :local dns ""
-:if ([:len [/ip dns get servers]] = 0 && [:len [/ip dns get dynamic-servers]] = 0) do={
-  :if ([/ip dns get allow-remote-requests]) do={:set dns ($net . ".1")} else={:set dns "1.1.1.1"}}
-:local dnsarg ""; :if ([:len $dns] > 0) do={:set dnsarg (" dns=" . $dns)}
+:do {:set dns [:tostr ([/ip dns get servers]->0)]} on-error={}
+:if ($dns = "") do={:do {:set dns [:tostr ([/ip dns get dynamic-servers]->0)]} on-error={}}
+:if ($dns = "") do={:set dns "1.1.1.1"}
+:local dnsarg (" dns=" . $dns)
 # entrypoint given explicitly: some RouterOS versions (7.20) do not take it from the image
 [[:parse ("/container add file=" . $img . " name=tragate interface=veth-tragate root-dir=/tragate/root " . $cm . "=tragate envlists=tragate start-on-boot=yes logging=yes comment=tragate entrypoint=\"/bin/sh /entry.sh\"" . $dnsarg)]]
 
@@ -94,7 +98,10 @@
 :for i from=1 to=60 do={
   :if (!$started) do={
     :delay 5s
-    :do {/container start [find where name="tragate"]; :set started true} on-error={}}}
+    # restart after a crash or an out-of-memory kill; set while still stopped (on a running container it restarts it),
+    # skipped on RouterOS without restart-policy
+    :do {:do {/container set [find where name="tragate"] restart-policy=on-failure} on-error={}
+      /container start [find where name="tragate"]; :set started true} on-error={}}}
 :do {/file remove [find where name=$img]} on-error={}
 
 # the router's public address: the one on the interface of the default route
@@ -115,6 +122,7 @@
     :delay 5s
     :do {:set tp [/file get ("tragate/cfg/web.path") contents]} on-error={}
     :set tp [:pick [:tostr $tp] 0 [:find ([:tostr $tp] . "\n") "\n"]]}}
+:if ($wwwoff) do={:do {/file add name="tragate/cfg/www.off" contents="www was disabled before TraGate"} on-error={}}
 :put ("  Panel:    https://" . $pub . ":" . $port . "/" . $tp)
 :put ("  Secret:   the path after the port is the panel's secret — keep it; a new one: remove /tragate/cfg/web.path and restart the container")
 :if ([:len [/container envs find where list="tragate" and key="PANEL_URL"]] = 0) do={/container envs add list="tragate" key="PANEL_URL" value=("https://" . $pub . ":" . $port . "/" . $tp)} else={/container envs set [find where list="tragate" and key="PANEL_URL"] value=("https://" . $pub . ":" . $port . "/" . $tp)}
