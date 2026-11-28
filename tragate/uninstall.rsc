@@ -63,7 +63,7 @@
 
 # what the kept /tragate/cfg says about router objects that are gone now (exits, the users' routing, VPN, the restore
 # lines): removed, so a later install does not think they are still there. Tunnel configs stay.
-:do {/file remove [find where name~"^tragate/cfg/(restore[.]rsc|www[.]off|exits/.+|web-meta/(rs-.*|route[.]conf|exitdns[.]conf|routed|.*[.]takeover|.*[.]exit|vpn[.].*))\$"]} on-error={}
+:do {/file remove [find where name~"^tragate/cfg/(restore[.]rsc|www[.]off|exits/.+|web-meta/(rs-.*|route[.]conf|exitdns[.]conf|routed|.*[.]takeover|.*[.]auto|.*[.]autocmds|.*[.]exit|vpn[.].*))\$"]} on-error={}
 
 :local left 0
 :foreach p in={"/ip firewall mangle";"/ip firewall nat";"/ip firewall filter";"/ip route";"/interface wireguard"} do={
