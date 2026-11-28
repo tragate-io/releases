@@ -44,6 +44,13 @@
     :do {:do {/container set [find where name="tragate"] restart-policy=on-failure} on-error={}
       /container start [find where name="tragate"]; :set started true} on-error={}}}
 :do {/file remove [find where name=$img]} on-error={}
+# since 2.1.19 a WireGuard exit clamps the TCP MSS to its MTU (1420): exits built before get it here. Without it, users
+# routed through the exit by the router's own routing table get pages that half load (big packets dropped).
+:foreach w in=[/interface wireguard find where name~"^tragate-wg-" and comment~"^tragate-"] do={
+  :local nm [/interface wireguard get $w name]; :local c [/interface wireguard get $w comment]
+  :if ([:len [/ip firewall mangle find where action=change-mss and out-interface=$nm]] = 0) do={
+    /ip firewall mangle add chain=forward out-interface=$nm protocol=tcp tcp-flags=syn action=change-mss new-mss=clamp-to-pmtu passthrough=yes comment=$c
+    /ip firewall mangle add chain=forward in-interface=$nm protocol=tcp tcp-flags=syn action=change-mss new-mss=clamp-to-pmtu passthrough=yes comment=$c}}
 # since 2.1.8 the panel is HTTPS on the container's 8443 (8080 stays for tunnel probes inside)
 :do {/ip firewall nat set [find where comment="tragate-web" and to-ports="8080"] to-ports=8443} on-error={}
 :if ($started) do={:put ("TraGate upgraded and running: " . [/container get [find where name="tragate"] tag])} else={:put "Upgraded, but it did not start yet. Check /container print, then: /container start tragate"}
