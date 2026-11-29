@@ -55,8 +55,10 @@ modprobe tcp_bbr 2>/dev/null || true; BBR=""
 grep -qw bbr /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null && BBR=net.ipv4.tcp_congestion_control=bbr
 
 docker rm -f $NAME >/dev/null 2>&1 || true
+# the license code of this server comes from its DMI uuid; the host's machine-id is the fallback
+MID=""; [ -s /etc/machine-id ] && MID=/etc/machine-id
 run() { docker run -d --name $NAME --restart unless-stopped --cap-add NET_ADMIN --device /dev/net/tun \
-  -p "$PORT:8443" -v "$DIR:/etc/backpack" -e "PANEL_PASS=$PASS" --log-opt max-size=10m --log-opt max-file=3 "$@" "$TAG" >/dev/null; }
+  -p "$PORT:8443" -v "$DIR:/etc/backpack" ${MID:+-v "$MID:/etc/host-machine-id:ro"} -e "PANEL_PASS=$PASS" --log-opt max-size=10m --log-opt max-file=3 "$@" "$TAG" >/dev/null; }
 run ${BBR:+--sysctl "$BBR"} --sysctl "net.ipv4.tcp_rmem=4096 131072 67108864" --sysctl "net.ipv4.tcp_wmem=4096 131072 67108864" \
     --sysctl net.ipv4.tcp_slow_start_after_idle=0 --sysctl net.ipv4.tcp_mtu_probing=1 2>/dev/null \
   || { docker rm -f $NAME >/dev/null 2>&1; run; } || die "docker run failed; see: docker logs $NAME"

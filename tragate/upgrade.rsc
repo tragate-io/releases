@@ -49,7 +49,7 @@
 :foreach w in=[/interface wireguard find where name~"^tragate-wg-" and comment~"^tragate-"] do={
   :local nm [/interface wireguard get $w name]; :local c [/interface wireguard get $w comment]
   :if ([:len [/ip firewall mangle find where action=change-mss and out-interface=$nm]] = 0) do={
-    /ip firewall mangle add chain=forward out-interface=$nm protocol=tcp tcp-flags=syn action=change-mss new-mss=clamp-to-pmtu passthrough=yes comment=$c
+    /ip firewall mangle add chain=forward out-interface=$nm protocol=tcp tcp-flags=syn tcp-mss=1241-65535 action=change-mss new-mss=1240 passthrough=yes comment=$c
     /ip firewall mangle add chain=forward in-interface=$nm protocol=tcp tcp-flags=syn action=change-mss new-mss=clamp-to-pmtu passthrough=yes comment=$c}}
 # since 2.1.8 the panel is HTTPS on the container's 8443 (8080 stays for tunnel probes inside)
 :do {/ip firewall nat set [find where comment="tragate-web" and to-ports="8080"] to-ports=8443} on-error={}

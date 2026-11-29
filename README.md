@@ -71,7 +71,7 @@ Removes TraGate and everything it made on the router (container, tunnels, exits,
 
 ### License
 
-The abroad side (router or Linux server) is free. The Iran router gets a 3-day trial; after that, building or changing tunnels needs a license from the Telegram bot [@tragate_bot](https://t.me/tragate_bot) (copy the router code from the panel's License page). Running tunnels are never cut because of the license.
+Every router (Iran or abroad, MikroTik or Linux server) gets a 3-day trial with everything on. After that one simple tunnel stays free on each side; a second tunnel and the advanced features (auto test, WireGuard exit, WARP, VPN server, emergency DNS, protocol switch) need a license from the Telegram bot [@tragate_bot](https://t.me/tragate_bot) (copy the router code from the panel's License page). Running tunnels are never cut because of the license.
 
 ---
 
@@ -140,7 +140,7 @@ TraGate و هر چیزی که روی روتر ساخته (کانتینر، تا�
 
 ### لایسنس
 
-سمت خارج (روتر یا سرور لینوکس) رایگان است. روتر ایران ۳ روز آزمایشی دارد؛ بعد از آن، ساختن یا تغییر تانل لایسنس می‌خواهد که از ربات تلگرام [@tragate_bot](https://t.me/tragate_bot) گرفته می‌شود (کد روتر را از صفحه‌ی «لایسنس» پنل کپی کنید). تانل‌های در حال کار هیچ‌وقت به‌خاطر لایسنس قطع نمی‌شوند.
+هر روتر (ایران یا خارج، میکروتیک یا سرور لینوکس) ۳ روز آزمایشی با همه‌ی امکانات دارد. بعد از آن روی هر سمت یک تانل ساده رایگان می‌ماند؛ تانل دوم و امکانات پیشرفته (تست خودکار، خروجی وایرگارد، WARP، سرور VPN، DNS اضطراری، تغییر پروتکل) لایسنس می‌خواهد که از ربات تلگرام [@tragate_bot](https://t.me/tragate_bot) گرفته می‌شود (کد روتر را از صفحه‌ی «لایسنس» پنل کپی کنید). تانل‌های در حال کار هیچ‌وقت به‌خاطر لایسنس قطع نمی‌شوند.
 
 </div>
 
