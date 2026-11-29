@@ -2,8 +2,10 @@
 # TraGate on a Linux server (Docker): the abroad side of a tunnel. The Iran side must be a MikroTik router.
 #   install / upgrade:  curl -fsSL https://raw.githubusercontent.com/tragate-io/releases/main/tragate/install.sh | sh
 #   other panel port:   curl -fsSL https://raw.githubusercontent.com/tragate-io/releases/main/tragate/install.sh | PORT=9443 sh
+#   panel address again: curl -fsSL https://raw.githubusercontent.com/tragate-io/releases/main/tragate/install.sh | sh -s info                  (changes nothing)
 #   remove:             curl -fsSL https://raw.githubusercontent.com/tragate-io/releases/main/tragate/install.sh | sh -s uninstall          (keeps /etc/tragate)
 #                       curl -fsSL https://raw.githubusercontent.com/tragate-io/releases/main/tragate/install.sh | sh -s uninstall purge    (also deletes /etc/tragate)
+# Docker is installed (get.docker.com) and started when it is not there yet.
 # Re-running it upgrades: the container is replaced, /etc/tragate (tunnels, panel password, secret path) is kept.
 # The container has its own network (Docker bridge): the abroad side only dials out to the Iran router, so the only
 # port it opens on this server is the panel's. Nothing else on the host is changed.
@@ -14,9 +16,43 @@ say() { printf 'tragate: %s\n' "$*"; }
 die() { printf 'tragate: %s\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" = 0 ] || die "run it as root (sudo sh)."
-command -v docker >/dev/null 2>&1 || die "Docker is not installed. Install it first (https://docs.docker.com/engine/install/), then run this again."
-docker info >/dev/null 2>&1 || die "Docker is installed but not running (systemctl start docker)."
 [ "$(uname -m)" = x86_64 ] || die "only x86_64 servers are supported (this one is $(uname -m))."
+# the panel's address, user and password (from /etc/tragate): after the install, and again with "info"
+show() {
+  TP=$(tr -cd 'a-zA-Z0-9' < "$DIR/web.path" 2>/dev/null || true)
+  SP=$(sed -n 's/^PORT=//p' "$DIR/install.env" 2>/dev/null || true); SW=$(sed -n 's/^PASS=//p' "$DIR/install.env" 2>/dev/null || true)
+  IP=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)
+  echo "  Panel:    https://${IP:-<server IP>}:${SP:-8443}/${TP:-<not ready yet: run info again in a minute>}   (self-signed certificate: accept it in the browser)"
+  echo "  User:     admin"
+  echo "  Password: $SW   (kept in $DIR/install.env)"; }
+INFO="curl -fsSL $BASE/install.sh | sh -s info"
+if [ "${1:-}" = info ]; then
+  [ -s "$DIR/install.env" ] || die "TraGate is not installed on this server (no $DIR/install.env)."
+  st="not running: the container was removed (run the install again; the settings below stay)"
+  command -v docker >/dev/null 2>&1 && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx $NAME && st="stopped (start it: docker start $NAME)"
+  command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -qx $NAME && st=running
+  command -v docker >/dev/null 2>&1 || st="not running (Docker is not installed; run the install again)"
+  say "TraGate on this server: $st"; show; exit 0; fi
+
+get() { if command -v curl >/dev/null 2>&1; then curl -fsSL "$1" -o "$2"; elif command -v wget >/dev/null 2>&1; then wget -qO "$2" "$1"; else return 1; fi; }
+
+if [ "${1:-}" = uninstall ] && ! command -v docker >/dev/null 2>&1; then say "Docker is not installed: nothing to remove"; exit 0; fi
+
+# Docker: installed with Docker's own script when missing (get.docker.com: Ubuntu, Debian, CentOS, Rocky, Alma, RHEL,
+# Fedora, Raspbian), started (and enabled at boot) when stopped. NO_DOCKER_INSTALL=1 only reports it.
+docker_up() { systemctl enable --now docker >/dev/null 2>&1 || service docker start >/dev/null 2>&1 || true
+  i=0; while ! docker info >/dev/null 2>&1 && [ $i -lt 30 ]; do sleep 1; i=$((i+1)); done; docker info >/dev/null 2>&1; }
+if ! command -v docker >/dev/null 2>&1; then
+  manual="Install it yourself (https://docs.docker.com/engine/install/), then run this again."
+  [ "${NO_DOCKER_INSTALL:-}" = 1 ] && die "Docker is not installed. $manual"
+  command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1 || die "neither curl nor wget is installed; install one of them first."
+  say "Docker is not installed: installing it with Docker's own script (get.docker.com, a few minutes)"
+  DS=$(mktemp); DLOG=/var/log/tragate-docker-install.log
+  get https://get.docker.com "$DS" || { rm -f "$DS"; die "could not download get.docker.com. $manual"; }
+  sh "$DS" >"$DLOG" 2>&1 || { rm -f "$DS"; die "installing Docker failed (log: $DLOG). $manual"; }
+  rm -f "$DS"; command -v docker >/dev/null 2>&1 || die "Docker's script ran but there is no docker command (log: $DLOG). $manual"
+  say "Docker installed"; fi
+docker info >/dev/null 2>&1 || { say "starting Docker"; docker_up || die "Docker is installed but does not start; see: systemctl status docker"; }
 
 if [ "${1:-}" = uninstall ]; then
   docker rm -f $NAME >/dev/null 2>&1 && say "container removed" || say "no container named $NAME"
@@ -39,7 +75,6 @@ if [ "$PORT" != "$OPORT" ] && { ss -lntH 2>/dev/null || netstat -lnt 2>/dev/null
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 if [ -n "${TG_IMAGE:-}" ]; then IMG=$TG_IMAGE; [ -f "$IMG" ] || die "no file $IMG"
 else
-  get() { if command -v curl >/dev/null 2>&1; then curl -fsSL "$1" -o "$2"; else wget -qO "$2" "$1"; fi; }
   say "downloading the image (about 90 MB) from $BASE"
   get "$BASE/tragate.tar" "$TMP/tragate.tar" || die "download failed: $BASE/tragate.tar"
   get "$BASE/tragate.tar.sha256" "$TMP/sum" || die "download failed: $BASE/tragate.tar.sha256"
@@ -67,13 +102,10 @@ docker images --format '{{.Repository}}:{{.Tag}}' | grep '^tragate:' | grep -vx 
 say "starting"
 i=0; while [ ! -s "$DIR/web.path" ] && [ $i -lt 60 ]; do sleep 1; i=$((i+1)); done
 docker ps --format '{{.Names}}' | grep -qx $NAME || die "the container stopped; see: docker logs $NAME"
-TP=$(tr -cd 'a-zA-Z0-9' < "$DIR/web.path" 2>/dev/null || true)
-IP=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)
 echo
 say "TraGate runs on this server (abroad side)."
-echo "  Panel:    https://${IP:-<server IP>}:$PORT/$TP   (self-signed certificate: accept it in the browser)"
-echo "  User:     admin"
-echo "  Password: $PASS   (kept in $DIR/install.env)"
+show
+echo "  See these again (nothing restarts):  $INFO"
 echo "  In the panel: New tunnel -> Abroad, and paste the connection code from the Iran router's panel."
 echo "  Open TCP port $PORT in this server's firewall if it has one. The tunnels need no open port here."
 echo "  Menu in the container: docker exec -it $NAME tg      Logs: docker logs -f $NAME"

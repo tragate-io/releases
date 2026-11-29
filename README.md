@@ -45,13 +45,13 @@ It prints the panel address, user `admin` and a password at the end. The panel's
 
 ### Abroad side on a Linux server
 
-The abroad side can also be any x86_64 Linux server with Docker (the Iran side must be a MikroTik). As root:
+The abroad side can also be any x86_64 Linux server (the Iran side must be a MikroTik). The script installs Docker when it is missing (Docker's own get.docker.com) and starts it when it is stopped. As root:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/tragate-io/releases/main/tragate/install.sh | sh
 ```
 
-It prints the panel address (port 8443 by default), user `admin` and a password. In the panel: New tunnel → Abroad, and paste the connection code from the Iran router's panel. The server needs no open port for the tunnels, only the panel's. Another port: `| PORT=9443 sh`. Running it again upgrades; settings stay in `/etc/tragate`. Remove: `| sh -s uninstall`.
+It prints the panel address (port 8443 by default), user `admin` and a password. In the panel: New tunnel → Abroad, and paste the connection code from the Iran router's panel. The server needs no open port for the tunnels, only the panel's. Another port: `| PORT=9443 sh`. Running it again upgrades; settings stay in `/etc/tragate`. Forgot the panel address or password? `| sh -s info` shows them again (nothing restarts). Remove: `| sh -s uninstall`.
 
 ### Upgrade
 
@@ -114,13 +114,13 @@ TraGate دو روتر میکروتیک را، یکی در ایران و یکی �
 
 ### سمت خارج روی سرور لینوکس
 
-اگر سمت خارج میکروتیک نیست، TraGate روی هر سرور لینوکس x86_64 که Docker دارد هم اجرا می‌شود. این حالت فقط برای سمت خارج است و سمت ایران باید میکروتیک باشد. با root اجرا کنید:
+اگر سمت خارج میکروتیک نیست، TraGate روی هر سرور لینوکس x86_64 هم اجرا می‌شود. اگر Docker نصب نباشد، اسکریپت خودش آن را با اسکریپت رسمی Docker (get.docker.com) نصب می‌کند و اگر خاموش باشد روشنش می‌کند. این حالت فقط برای سمت خارج است و سمت ایران باید میکروتیک باشد. با root اجرا کنید:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/tragate-io/releases/main/tragate/install.sh | sh
 ```
 
-در آخر آدرس پنل (پیش‌فرض پورت 8443)، کاربر `admin` و رمز چاپ می‌شود. در پنل «تانل جدید ← خارج» را بزنید و کد اتصال پنل روتر ایران را بچسبانید. این سرور برای تانل پورت باز لازم ندارد و فقط پورت پنل را باز می‌کند. برای پورت دیگر `PORT=9443` را قبل از `sh` بگذارید (`| PORT=9443 sh`). اجرای دوباره‌ی همین دستور آپدیت می‌کند و تنظیمات در `/etc/tragate` می‌ماند. برای حذف: `| sh -s uninstall`.
+در آخر آدرس پنل (پیش‌فرض پورت 8443)، کاربر `admin` و رمز چاپ می‌شود. در پنل «تانل جدید ← خارج» را بزنید و کد اتصال پنل روتر ایران را بچسبانید. این سرور برای تانل پورت باز لازم ندارد و فقط پورت پنل را باز می‌کند. برای پورت دیگر `PORT=9443` را قبل از `sh` بگذارید (`| PORT=9443 sh`). اجرای دوباره‌ی همین دستور آپدیت می‌کند و تنظیمات در `/etc/tragate` می‌ماند. اگر آدرس یا رمز پنل یادتان رفت، `| sh -s info` دوباره نشانش می‌دهد (چیزی ری‌استارت نمی‌شود). برای حذف: `| sh -s uninstall`.
 
 ### آپدیت
 
