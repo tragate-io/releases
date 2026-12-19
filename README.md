@@ -71,7 +71,7 @@ Removes TraGate and everything it made on the router (container, tunnels, exits,
 
 ### License
 
-Every router (Iran or abroad, MikroTik or Linux server) gets a 3-day trial with everything on. After that one simple tunnel stays free on each side; a second tunnel and the advanced features (auto test, WireGuard exit, WARP, VPN server, emergency DNS, protocol switch) need a license from the Telegram bot [@tragate_bot](https://t.me/tragate_bot) (copy the router code from the panel's License page). Running tunnels are never cut because of the license.
+Your first tunnel is free, forever, with every feature: press the button on the panel's License page, sign up in the Telegram bot [@tragate_bot](https://t.me/tragate_bot) and paste the key it sends (one free tunnel per Telegram account). Each further tunnel is $3 a month ($8 for 3 months, $30 a year). Only tunnels on the Iran side count; the abroad side, MikroTik or Linux, needs no license. Running tunnels are never cut because of the license. Every 6 hours the panel tells the license server its router code, version and number of tunnels.
 
 ---
 
@@ -140,7 +140,7 @@ TraGate و هر چیزی که روی روتر ساخته (کانتینر، تا�
 
 ### لایسنس
 
-هر روتر (ایران یا خارج، میکروتیک یا سرور لینوکس) ۳ روز آزمایشی با همه‌ی امکانات دارد. بعد از آن روی هر سمت یک تانل ساده رایگان می‌ماند؛ تانل دوم و امکانات پیشرفته (تست خودکار، خروجی وایرگارد، WARP، سرور VPN، DNS اضطراری، تغییر پروتکل) لایسنس می‌خواهد که از ربات تلگرام [@tragate_bot](https://t.me/tragate_bot) گرفته می‌شود (کد روتر را از صفحه‌ی «لایسنس» پنل کپی کنید). تانل‌های در حال کار هیچ‌وقت به‌خاطر لایسنس قطع نمی‌شوند.
+تانل اول رایگان و همیشگی است، با همه‌ی امکانات: در صفحه‌ی «لایسنس» پنل دکمه‌ی ربات را بزنید، در ربات تلگرام [@tragate_bot](https://t.me/tragate_bot) ثبت‌نام کنید و کلیدی را که می‌فرستد بچسبانید (هر حساب تلگرام یک تانل رایگان). هر تانل بعدی ماهی ۳ دلار است (سه‌ماهه ۸، سالانه ۳۰ دلار). فقط تانل‌های سمت ایران شمرده می‌شوند؛ سمت خارج، میکروتیک یا لینوکس، لایسنس نمی‌خواهد. تانل‌های در حال کار هیچ‌وقت به‌خاطر لایسنس قطع نمی‌شوند. پنل هر ۶ ساعت کد روتر، نسخه و تعداد تانل‌ها را به سرور لایسنس می‌فرستد.
 
 </div>
 

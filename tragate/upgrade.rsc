@@ -1,6 +1,6 @@
 # Upgrades an installed TraGate to the image in Files (tragate.tar, or the old name bp-hub.tar) or downloaded from https://raw.githubusercontent.com/tragate-io/releases/main/tragate.
-# Only the container is replaced: veth, NAT, envs (panel password), mounts and /tragate/cfg (tunnels, license,
-# trial) stay as they are. Running tunnels drop for the time the container is down (about a minute).
+# Only the container is replaced: veth, NAT, envs (panel password), mounts and /tragate/cfg (tunnels,
+# license) stay as they are. Running tunnels drop for the time the container is down (about a minute).
 #   /tool fetch url="https://raw.githubusercontent.com/tragate-io/releases/main/tragate/upgrade.rsc"; /import upgrade.rsc
 :local base "https://raw.githubusercontent.com/tragate-io/releases/main/tragate"
 :local img "tragate.tar"
