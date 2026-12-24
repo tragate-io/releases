@@ -61,6 +61,8 @@ Settings, password, tunnels and license stay:
 /tool fetch url="https://raw.githubusercontent.com/tragate-io/releases/main/tragate/upgrade.rsc"; /import upgrade.rsc
 ```
 
+**2.1.26:** upgrade both sides before you build a new wssmux or wsmux tunnel; an older panel does not accept its connection code. Tunnels you already have keep working, also with only one side upgraded.
+
 ### Remove
 
 Removes TraGate and everything it made on the router (container, tunnels, exits, the users' routing, VPN), and puts back what the panel changed on the router's own settings (DNS, the PPP profiles' DNS server, mangle rules an exit took over). Tunnel configs stay in `/tragate/cfg`:
@@ -129,6 +131,8 @@ curl -fsSL https://raw.githubusercontent.com/tragate-io/releases/main/tragate/in
 ```
 /tool fetch url="https://raw.githubusercontent.com/tragate-io/releases/main/tragate/upgrade.rsc"; /import upgrade.rsc
 ```
+
+**نسخه‌ی 2.1.26:** قبل از ساختن تانل تازه‌ی wssmux یا wsmux هر دو طرف را آپدیت کنید؛ پنل قدیمی‌تر کد اتصال آن را قبول نمی‌کند. تانل‌های فعلی، حتی اگر فقط یک طرف آپدیت شده باشد، مثل قبل کار می‌کنند.
 
 ### حذف
 
