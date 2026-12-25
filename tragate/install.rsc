@@ -20,12 +20,13 @@
 # the names this installer uses must be free: a leftover interface of that name, or a rule, route or address of the
 # router's own that points at it (e.g. a mangle rule in-interface=br-tragate from an older setup), would catch the
 # container's traffic and the panel would never answer. Rules are matched by interface name, so they hit the new one too.
+# Route gateways are compared as text: a blackhole route with an empty gateway matches gateway=<any name> in find.
 :local clash ""
 :foreach n in={"br-tragate";"veth-tragate"} do={
   :if ([:len [/interface find where name=$n]] > 0) do={:set clash ($clash . "\n  interface " . $n)}
   :if ([:len [/interface bridge port find where interface=$n]] > 0) do={:set clash ($clash . "\n  /interface bridge port with interface=" . $n)}
   :if ([:len [/ip address find where interface=$n]] > 0) do={:set clash ($clash . "\n  /ip address on " . $n)}
-  :if ([:len [/ip route find where gateway=$n]] > 0) do={:set clash ($clash . "\n  /ip route with gateway=" . $n)}
+  :if ([:len [/ip route find where [:tostr $gateway]=$n]] > 0) do={:set clash ($clash . "\n  /ip route with gateway=" . $n)}
   :if ([:len [/ip firewall mangle find where in-interface=$n or out-interface=$n]] > 0) do={:set clash ($clash . "\n  /ip firewall mangle rule with in/out-interface=" . $n)}
   :if ([:len [/ip firewall filter find where in-interface=$n or out-interface=$n]] > 0) do={:set clash ($clash . "\n  /ip firewall filter rule with in/out-interface=" . $n)}
   :if ([:len [/ip firewall nat find where in-interface=$n or out-interface=$n]] > 0) do={:set clash ($clash . "\n  /ip firewall nat rule with in/out-interface=" . $n)}}
@@ -70,7 +71,7 @@
 :local clash2 ""
 :foreach n in={"br-tragate";"veth-tragate"} do={
   :if ([:len [/ip address find where interface=$n and !(comment~"^tragate")]] > 0) do={:set clash2 ($clash2 . "\n  /ip address on " . $n)}
-  :if ([:len [/ip route find where gateway=$n and !(comment~"^tragate")]] > 0) do={:set clash2 ($clash2 . "\n  /ip route with gateway=" . $n)}
+  :if ([:len [/ip route find where [:tostr $gateway]=$n and !(comment~"^tragate")]] > 0) do={:set clash2 ($clash2 . "\n  /ip route with gateway=" . $n)}
   :if ([:len [/ip firewall mangle find where (in-interface=$n or out-interface=$n) and !(comment~"^tragate")]] > 0) do={:set clash2 ($clash2 . "\n  /ip firewall mangle rule with in/out-interface=" . $n)}
   :if ([:len [/ip firewall filter find where (in-interface=$n or out-interface=$n) and !(comment~"^tragate")]] > 0) do={:set clash2 ($clash2 . "\n  /ip firewall filter rule with in/out-interface=" . $n)}
   :if ([:len [/ip firewall nat find where (in-interface=$n or out-interface=$n) and !(comment~"^tragate")]] > 0) do={:set clash2 ($clash2 . "\n  /ip firewall nat rule with in/out-interface=" . $n)}}
